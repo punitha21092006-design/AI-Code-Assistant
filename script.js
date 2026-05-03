@@ -1,101 +1,109 @@
-/**
- * Mini Copilot - Professional AI Coding Assistant
- * Stable Version for Gemini 1.5 Flash Latest
- */
-
 document.addEventListener('DOMContentLoaded', () => {
-    // --- Configuration ---
-    const API_MODEL = 'gemini-1.5-flash-latest';
-    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${API_MODEL}:generateContent`;
-
-    // --- State ---
     let apiKey = localStorage.getItem('gemini_api_key') || '';
     let chatHistory = JSON.parse(localStorage.getItem('mc_history') || '[]');
     let controller = null;
 
-    // --- UI Elements ---
     const ui = {
-        input: document.getElementById('user-input') || document.getElementById('prompt-input'),
+        input: document.getElementById('user-input'),
         send: document.getElementById('send-btn'),
         stop: document.getElementById('stop-btn'),
         chat: document.getElementById('chat-container'),
+        empty: document.getElementById('empty-state'),
         modal: document.getElementById('settings-modal'),
         apiKeyInput: document.getElementById('api-key-input'),
         historyList: document.getElementById('history-list'),
-        newChat: document.getElementById('new-chat-btn'),
-        langBtn: document.getElementById('lang-btn'),
-        langText: document.getElementById('lang-text')
+        langBtn: document.getElementById('lang-btn')
     };
 
+    const SYSTEM_INSTRUCTION = "You are Mini Copilot, an elite AI pair programmer. Provide concise, professional, and production-ready code solutions. Use Markdown for all code blocks. If the user asks in Tamil, respond in Tamil where appropriate, but keep code in English.";
+
     // --- Core Logic ---
+
     async function handleSend(customText = null) {
         const text = customText || ui.input.value.trim();
         if (!text) return;
 
         if (!apiKey) {
-            if (ui.modal) ui.modal.style.display = 'flex';
+            ui.modal.style.display = 'flex';
             return;
         }
 
-        // Clear empty state
-        const emptyState = document.getElementById('empty-state');
-        if (emptyState) emptyState.remove();
+        // Remove empty state on first message
+        if (ui.empty && ui.empty.parentNode) {
+            ui.empty.remove();
+        }
 
+        // Add user message to UI
         addMessage('user', text);
+        
+        // Reset input
         if (!customText) {
             ui.input.value = '';
             ui.input.style.height = 'auto';
         }
-
-        if (ui.send) ui.send.disabled = true;
-        if (ui.send) ui.send.style.display = 'none';
-        if (ui.stop) ui.stop.style.display = 'block';
+        
+        // Toggle buttons
+        ui.send.disabled = true;
+        ui.send.style.display = 'none';
+        ui.stop.style.display = 'block';
 
         controller = new AbortController();
 
+        // Show thinking state
+        const thinkingId = showThinkingState();
+
         try {
-            // Simplified JSON payload for v1beta as per requirements
-            const response = await fetch(`${API_URL}?key=${apiKey}`, {
+            // Prepare the prompt with system instructions
+            const fullPrompt = `${SYSTEM_INSTRUCTION}\n\nUser: ${text}`;
+            
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    contents: [{
-                        parts: [{ text: "You are an expert AI pair programmer. Provide clear, technical, and concise solutions.\n\n" + text }]
-                    }]
+                    contents: [{ parts: [{ text: fullPrompt }] }]
                 }),
                 signal: controller.signal
             });
 
             const data = await response.json();
-            if (!response.ok) throw new Error(data.error?.message || 'API Error');
+            
+            // Remove thinking state before streaming starts
+            removeThinkingState(thinkingId);
+
+            if (!response.ok) {
+                throw new Error(data.error?.message || 'API Error');
+            }
 
             const reply = data.candidates[0].content.parts[0].text;
             
-            // Professional Typewriter Effect
+            // Stream the response for a premium feel
             await streamResponse(reply);
 
-            // Update session history
+            // Update History (only for manual inputs)
             if (!customText) {
-                chatHistory.unshift({ title: text.substring(0, 30) + '...', date: new Date().toISOString() });
-                localStorage.setItem('mc_history', JSON.stringify(chatHistory.slice(0, 10)));
+                const historyItem = { 
+                    title: text.substring(0, 40) + (text.length > 40 ? '...' : ''), 
+                    date: new Date().toISOString() 
+                };
+                chatHistory.unshift(historyItem);
+                localStorage.setItem('mc_history', JSON.stringify(chatHistory.slice(0, 15)));
                 renderHistory();
             }
 
         } catch (err) {
+            removeThinkingState(thinkingId);
             if (err.name !== 'AbortError') {
                 addMessage('bot', "⚠️ **Error:** " + err.message);
             }
         } finally {
-            if (ui.send) ui.send.style.display = 'flex';
-            if (ui.stop) ui.stop.style.display = 'none';
-            if (ui.send) ui.send.disabled = (ui.input ? ui.input.value.trim() : '') === '';
+            ui.send.style.display = 'flex';
+            ui.stop.style.display = 'none';
+            ui.send.disabled = ui.input.value.trim() === '';
             controller = null;
         }
     }
 
-    // --- UI Helpers ---
     function addMessage(sender, text) {
-        if (!ui.chat) return;
         const div = document.createElement('div');
         div.className = `msg ${sender}`;
         div.innerHTML = `
@@ -103,13 +111,42 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="content">${marked.parse(text)}</div>
         `;
         ui.chat.appendChild(div);
-        div.querySelectorAll('pre code').forEach(hljs.highlightElement);
+        
+        // Apply syntax highlighting
+        div.querySelectorAll('pre code').forEach(block => {
+            hljs.highlightElement(block);
+        });
+        
         injectCopyButtons(div);
         ui.chat.scrollTop = ui.chat.scrollHeight;
     }
 
+    function showThinkingState() {
+        const id = 'thinking-' + Date.now();
+        const div = document.createElement('div');
+        div.className = 'msg bot';
+        div.id = id;
+        div.innerHTML = `
+            <div class="avatar-circle">AI</div>
+            <div class="content">
+                <div class="thinking-dots">
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                </div>
+            </div>
+        `;
+        ui.chat.appendChild(div);
+        ui.chat.scrollTop = ui.chat.scrollHeight;
+        return id;
+    }
+
+    function removeThinkingState(id) {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+    }
+
     async function streamResponse(text) {
-        if (!ui.chat) return;
         const div = document.createElement('div');
         div.className = 'msg bot';
         div.innerHTML = `<div class="avatar-circle">AI</div><div class="content"></div>`;
@@ -117,19 +154,29 @@ document.addEventListener('DOMContentLoaded', () => {
         const content = div.querySelector('.content');
 
         let current = "";
-        const chunks = text.split(/(\s+)/);
-        for (let chunk of chunks) {
-            if (!controller) break;
-            current += chunk;
+        const words = text.split(/(\s+)/);
+        
+        for (let word of words) {
+            if (!controller) break; // Handle stop button
+            current += word;
             content.innerHTML = marked.parse(current + "█");
-            content.querySelectorAll('pre code').forEach(hljs.highlightElement);
+            
+            // Re-highlight blocks periodically or at the end
+            content.querySelectorAll('pre code').forEach(block => {
+                hljs.highlightElement(block);
+            });
+            
             ui.chat.scrollTop = ui.chat.scrollHeight;
-            await new Promise(r => setTimeout(r, 15));
+            // Delay for typewriter effect
+            await new Promise(r => setTimeout(r, 10));
         }
+        
+        // Final render without the cursor
         content.innerHTML = marked.parse(text);
-        content.querySelectorAll('pre code').forEach(hljs.highlightElement);
+        content.querySelectorAll('pre code').forEach(block => {
+            hljs.highlightElement(block);
+        });
         injectCopyButtons(div);
-        ui.chat.scrollTop = ui.chat.scrollHeight;
     }
 
     function renderHistory() {
@@ -144,76 +191,83 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function injectCopyButtons(container) {
         container.querySelectorAll('pre').forEach(pre => {
+            if (pre.querySelector('.copy-btn')) return;
+            
             const btn = document.createElement('button');
             btn.className = 'copy-btn';
             btn.innerText = 'Copy';
             btn.onclick = () => {
-                const code = pre.querySelector('code');
-                if (code) {
-                    navigator.clipboard.writeText(code.innerText);
-                    btn.innerText = 'Copied!';
-                    setTimeout(() => btn.innerText = 'Copy', 2000);
-                }
+                const code = pre.querySelector('code').innerText;
+                navigator.clipboard.writeText(code);
+                btn.innerText = 'Copied!';
+                setTimeout(() => btn.innerText = 'Copy', 2000);
             };
             pre.appendChild(btn);
         });
     }
 
-    // --- Listeners ---
-    if (ui.input) {
-        ui.input.addEventListener('input', function() {
-            this.style.height = 'auto';
-            this.style.height = this.scrollHeight + 'px';
-            if (ui.send) ui.send.disabled = !this.value.trim();
+    // --- Event Listeners ---
+
+    ui.input.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = this.scrollHeight + 'px';
+        ui.send.disabled = !this.value.trim();
+    });
+
+    ui.input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSend();
+        }
+    });
+
+    ui.send.addEventListener('click', () => handleSend());
+    ui.stop.addEventListener('click', () => {
+        if (controller) {
+            controller.abort();
+        }
+    });
+
+    // Settings Modal
+    document.getElementById('settings-btn').addEventListener('click', () => {
+        ui.apiKeyInput.value = apiKey;
+        ui.modal.style.display = 'flex';
+    });
+
+    document.getElementById('close-modal').addEventListener('click', () => {
+        ui.modal.style.display = 'none';
+    });
+
+    document.getElementById('save-key').addEventListener('click', () => {
+        apiKey = ui.apiKeyInput.value.trim();
+        localStorage.setItem('gemini_api_key', apiKey);
+        ui.modal.style.display = 'none';
+    });
+
+    // New Chat
+    document.getElementById('new-chat-btn').addEventListener('click', () => {
+        location.reload();
+    });
+
+    // Quick Actions
+    document.querySelectorAll('.action-card').forEach(card => {
+        card.addEventListener('click', () => {
+            handleSend(card.dataset.prompt);
         });
+    });
 
-        ui.input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-            }
-        });
-    }
-
-    if (ui.send) ui.send.addEventListener('click', () => handleSend());
-    if (ui.stop) ui.stop.addEventListener('click', () => controller?.abort());
-    if (ui.newChat) ui.newChat.addEventListener('click', () => location.reload());
-
+    // Language Toggle (Visual feedback only for now)
     if (ui.langBtn) {
         ui.langBtn.addEventListener('click', () => {
-            // Placeholder for language toggle logic
-            alert("Language switching coming soon!");
-        });
-    }
-
-    const settingsBtn = document.getElementById('settings-btn');
-    if (settingsBtn) {
-        settingsBtn.addEventListener('click', () => {
-            if (ui.apiKeyInput) ui.apiKeyInput.value = apiKey;
-            if (ui.modal) ui.modal.style.display = 'flex';
-        });
-    }
-
-    const closeModal = document.getElementById('close-modal');
-    if (closeModal) closeModal.addEventListener('click', () => {
-        if (ui.modal) ui.modal.style.display = 'none';
-    });
-
-    const saveKeyBtn = document.getElementById('save-key');
-    if (saveKeyBtn) {
-        saveKeyBtn.addEventListener('click', () => {
-            if (ui.apiKeyInput) {
-                apiKey = ui.apiKeyInput.value.trim();
-                localStorage.setItem('gemini_api_key', apiKey);
+            const langText = document.getElementById('lang-text');
+            if (langText.innerText === 'தமிழ்') {
+                langText.innerText = 'English';
+            } else {
+                langText.innerText = 'தமிழ்';
             }
-            if (ui.modal) ui.modal.style.display = 'none';
         });
     }
 
-    document.querySelectorAll('.action-card').forEach(card => {
-        card.addEventListener('click', () => handleSend(card.dataset.prompt));
-    });
-
-    // Initialize
+    // Initialize History
     renderHistory();
 });
