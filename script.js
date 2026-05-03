@@ -1,179 +1,219 @@
-const API_MODEL = 'gemini-2.0-flash';
-const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${API_MODEL}:generateContent`;
+/**
+ * Mini Copilot - Professional AI Coding Assistant
+ * Stable Version for Gemini 1.5 Flash Latest
+ */
 
-// We grab the API key from the outer scope if it exists, otherwise it will just error
-// Minimalist mode doesn't have an API key UI, so we assume it's in localStorage
-let apiKey = localStorage.getItem('mini_copilot_api_key') || '';
-let chatHistory = [];
+document.addEventListener('DOMContentLoaded', () => {
+    // --- Configuration ---
+    const API_MODEL = 'gemini-1.5-flash-latest';
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${API_MODEL}:generateContent`;
 
-const SYSTEM_INSTRUCTION = `You are "Mini Copilot", an elite, professional AI coding assistant.
-1. Be concise, direct, and professional.
-2. Provide code and explanations in English.
-3. Use markdown for code blocks.`;
+    // --- State ---
+    let apiKey = localStorage.getItem('gemini_api_key') || '';
+    let chatHistory = JSON.parse(localStorage.getItem('mc_history') || '[]');
+    let controller = null;
 
-const chatContainer = document.getElementById('chat-container');
-const promptInput = document.getElementById('prompt-input');
-const sendBtn = document.getElementById('send-btn');
+    // --- UI Elements ---
+    const ui = {
+        input: document.getElementById('user-input') || document.getElementById('prompt-input'),
+        send: document.getElementById('send-btn'),
+        stop: document.getElementById('stop-btn'),
+        chat: document.getElementById('chat-container'),
+        modal: document.getElementById('settings-modal'),
+        apiKeyInput: document.getElementById('api-key-input'),
+        historyList: document.getElementById('history-list'),
+        newChat: document.getElementById('new-chat-btn'),
+        langBtn: document.getElementById('lang-btn'),
+        langText: document.getElementById('lang-text')
+    };
 
-function init() {
-    marked.setOptions({
-        highlight: function(code, lang) {
-            const language = hljs.getLanguage(lang) ? lang : 'plaintext';
-            return hljs.highlight(code, { language }).value;
-        },
-        langPrefix: 'hljs language-'
-    });
+    // --- Core Logic ---
+    async function handleSend(customText = null) {
+        const text = customText || ui.input.value.trim();
+        if (!text) return;
 
-    promptInput.addEventListener('input', function() {
-        this.style.height = 'auto';
-        this.style.height = (this.scrollHeight) + 'px';
-        if (this.value.trim() === '') {
-            this.style.height = 'auto';
+        if (!apiKey) {
+            if (ui.modal) ui.modal.style.display = 'flex';
+            return;
         }
-    });
 
-    sendBtn.addEventListener('click', handleSend);
-    promptInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            handleSend();
+        // Clear empty state
+        const emptyState = document.getElementById('empty-state');
+        if (emptyState) emptyState.remove();
+
+        addMessage('user', text);
+        if (!customText) {
+            ui.input.value = '';
+            ui.input.style.height = 'auto';
         }
-    });
 
-    const newChatBtn = document.getElementById('new-chat-btn');
-    if (newChatBtn) {
-        newChatBtn.addEventListener('click', () => {
-            chatContainer.innerHTML = '';
-            chatHistory = [];
-        });
-    }
+        if (ui.send) ui.send.disabled = true;
+        if (ui.send) ui.send.style.display = 'none';
+        if (ui.stop) ui.stop.style.display = 'block';
 
-    if (!apiKey) {
-        console.warn("API key not found in localStorage. Please set it.");
-    }
-}
+        controller = new AbortController();
 
-async function handleSend() {
-    const text = promptInput.value.trim();
-    if (!text) return;
-
-    appendMessage(text, 'user');
-    promptInput.value = '';
-    promptInput.style.height = 'auto';
-
-    chatHistory.push({ role: 'user', parts: [{ text: text }] });
-    const thinkingId = showThinkingState();
-
-    if (!apiKey) {
-        console.warn("API key missing. Cannot connect to LLM.");
-        setTimeout(() => {
-            removeThinkingState(thinkingId);
-        }, 1200);
-        return;
-    }
-
-
-    try {
-        let retries = 3;
-        let delay = 1000;
-        let response;
-
-        while(retries > 0) {
-            response = await fetch(`${API_URL}?key=${apiKey}`, {
+        try {
+            // Simplified JSON payload for v1beta as per requirements
+            const response = await fetch(`${API_URL}?key=${apiKey}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-                    contents: chatHistory
-                })
+                    contents: [{
+                        parts: [{ text: "You are an expert AI pair programmer. Provide clear, technical, and concise solutions.\n\n" + text }]
+                    }]
+                }),
+                signal: controller.signal
             });
 
-            if (response.status === 429 && retries > 1) {
-                console.warn(`Rate limit hit, retrying in ${delay}ms...`);
-                await new Promise(res => setTimeout(res, delay));
-                delay *= 2;
-                retries--;
-                continue;
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error?.message || 'API Error');
+
+            const reply = data.candidates[0].content.parts[0].text;
+            
+            // Professional Typewriter Effect
+            await streamResponse(reply);
+
+            // Update session history
+            if (!customText) {
+                chatHistory.unshift({ title: text.substring(0, 30) + '...', date: new Date().toISOString() });
+                localStorage.setItem('mc_history', JSON.stringify(chatHistory.slice(0, 10)));
+                renderHistory();
             }
-            break;
-        }
 
-        if (!response.ok) {
-            if (response.status === 429) {
-                throw new Error("RATE_LIMIT");
+        } catch (err) {
+            if (err.name !== 'AbortError') {
+                addMessage('bot', "⚠️ **Error:** " + err.message);
             }
-            throw new Error(`API Error: ${response.status}`);
+        } finally {
+            if (ui.send) ui.send.style.display = 'flex';
+            if (ui.stop) ui.stop.style.display = 'none';
+            if (ui.send) ui.send.disabled = (ui.input ? ui.input.value.trim() : '') === '';
+            controller = null;
         }
-        
-        const data = await response.json();
-        const aiResponseText = data.candidates[0].content.parts[0].text;
-        
-        removeThinkingState(thinkingId);
-        appendMessage(aiResponseText, 'ai');
-        chatHistory.push({ role: 'model', parts: [{ text: aiResponseText }] });
-
-    } catch (error) {
-        removeThinkingState(thinkingId);
-        console.error(`Error: ${error.message}`);
-    }
-}
-
-function appendMessage(text, sender) {
-    const messageGroup = document.createElement('div');
-    messageGroup.className = `message-group ${sender}`;
-    const contentDiv = document.createElement('div');
-    contentDiv.className = 'message-content';
-
-    if (sender === 'ai') {
-        contentDiv.innerHTML = marked.parse(text);
-    } else {
-        contentDiv.textContent = text;
     }
 
-    messageGroup.appendChild(contentDiv);
-    chatContainer.appendChild(messageGroup);
-    scrollToBottom();
-}
+    // --- UI Helpers ---
+    function addMessage(sender, text) {
+        if (!ui.chat) return;
+        const div = document.createElement('div');
+        div.className = `msg ${sender}`;
+        div.innerHTML = `
+            <div class="avatar-circle">${sender === 'user' ? 'U' : 'AI'}</div>
+            <div class="content">${marked.parse(text)}</div>
+        `;
+        ui.chat.appendChild(div);
+        div.querySelectorAll('pre code').forEach(hljs.highlightElement);
+        injectCopyButtons(div);
+        ui.chat.scrollTop = ui.chat.scrollHeight;
+    }
 
-function showThinkingState() {
-    const id = 'thinking-' + Date.now();
-    const messageGroup = document.createElement('div');
-    messageGroup.className = 'message-group ai';
-    messageGroup.id = id;
+    async function streamResponse(text) {
+        if (!ui.chat) return;
+        const div = document.createElement('div');
+        div.className = 'msg bot';
+        div.innerHTML = `<div class="avatar-circle">AI</div><div class="content"></div>`;
+        ui.chat.appendChild(div);
+        const content = div.querySelector('.content');
 
-    const contentDiv = document.createElement('div');
-    contentDiv.className = 'message-content';
-    contentDiv.innerHTML = `<div class="thinking-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+        let current = "";
+        const chunks = text.split(/(\s+)/);
+        for (let chunk of chunks) {
+            if (!controller) break;
+            current += chunk;
+            content.innerHTML = marked.parse(current + "█");
+            content.querySelectorAll('pre code').forEach(hljs.highlightElement);
+            ui.chat.scrollTop = ui.chat.scrollHeight;
+            await new Promise(r => setTimeout(r, 15));
+        }
+        content.innerHTML = marked.parse(text);
+        content.querySelectorAll('pre code').forEach(hljs.highlightElement);
+        injectCopyButtons(div);
+        ui.chat.scrollTop = ui.chat.scrollHeight;
+    }
 
-    messageGroup.appendChild(contentDiv);
-    chatContainer.appendChild(messageGroup);
-    scrollToBottom();
-    return id;
-}
+    function renderHistory() {
+        if (!ui.historyList) return;
+        ui.historyList.innerHTML = chatHistory.map(item => `
+            <div class="history-item">
+                <span>🕒</span>
+                <span>${item.title}</span>
+            </div>
+        `).join('');
+    }
 
-function removeThinkingState(id) {
-    const el = document.getElementById(id);
-    if (el) el.remove();
-}
+    function injectCopyButtons(container) {
+        container.querySelectorAll('pre').forEach(pre => {
+            const btn = document.createElement('button');
+            btn.className = 'copy-btn';
+            btn.innerText = 'Copy';
+            btn.onclick = () => {
+                const code = pre.querySelector('code');
+                if (code) {
+                    navigator.clipboard.writeText(code.innerText);
+                    btn.innerText = 'Copied!';
+                    setTimeout(() => btn.innerText = 'Copy', 2000);
+                }
+            };
+            pre.appendChild(btn);
+        });
+    }
 
-function addSystemMessage(text, type = "info") {
-    const messageGroup = document.createElement('div');
-    messageGroup.className = 'message-group ai';
-    const contentDiv = document.createElement('div');
-    contentDiv.className = `system-message ${type}`;
-    
-    let icon = '<i class="fa-solid fa-circle-info"></i>';
-    if (type === 'warning') icon = '<i class="fa-solid fa-triangle-exclamation"></i>';
-    if (type === 'error') icon = '<i class="fa-solid fa-circle-xmark"></i>';
+    // --- Listeners ---
+    if (ui.input) {
+        ui.input.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = this.scrollHeight + 'px';
+            if (ui.send) ui.send.disabled = !this.value.trim();
+        });
 
-    contentDiv.innerHTML = `${icon} <span>${text}</span>`;
-    messageGroup.appendChild(contentDiv);
-    chatContainer.appendChild(messageGroup);
-    scrollToBottom();
-}
+        ui.input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+            }
+        });
+    }
 
-function scrollToBottom() {
-    chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
-}
+    if (ui.send) ui.send.addEventListener('click', () => handleSend());
+    if (ui.stop) ui.stop.addEventListener('click', () => controller?.abort());
+    if (ui.newChat) ui.newChat.addEventListener('click', () => location.reload());
 
-document.addEventListener('DOMContentLoaded', init);
+    if (ui.langBtn) {
+        ui.langBtn.addEventListener('click', () => {
+            // Placeholder for language toggle logic
+            alert("Language switching coming soon!");
+        });
+    }
+
+    const settingsBtn = document.getElementById('settings-btn');
+    if (settingsBtn) {
+        settingsBtn.addEventListener('click', () => {
+            if (ui.apiKeyInput) ui.apiKeyInput.value = apiKey;
+            if (ui.modal) ui.modal.style.display = 'flex';
+        });
+    }
+
+    const closeModal = document.getElementById('close-modal');
+    if (closeModal) closeModal.addEventListener('click', () => {
+        if (ui.modal) ui.modal.style.display = 'none';
+    });
+
+    const saveKeyBtn = document.getElementById('save-key');
+    if (saveKeyBtn) {
+        saveKeyBtn.addEventListener('click', () => {
+            if (ui.apiKeyInput) {
+                apiKey = ui.apiKeyInput.value.trim();
+                localStorage.setItem('gemini_api_key', apiKey);
+            }
+            if (ui.modal) ui.modal.style.display = 'none';
+        });
+    }
+
+    document.querySelectorAll('.action-card').forEach(card => {
+        card.addEventListener('click', () => handleSend(card.dataset.prompt));
+    });
+
+    // Initialize
+    renderHistory();
+});

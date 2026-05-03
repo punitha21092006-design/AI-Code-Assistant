@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +8,9 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fira+Code:wght@400;500&display=swap"
+        rel="stylesheet">
     <!-- FontAwesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Highlight.js (Light theme) -->
@@ -15,6 +18,7 @@
     <!-- Styles -->
     <link rel="stylesheet" href="styles.css">
 </head>
+
 <body>
     <div class="app-container">
         <!-- Sidebar -->
@@ -60,4 +64,723 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
     <script src="script.js"></script>
 </body>
+
+</html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Copilot | Premium AI Pair Programmer</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+
+    <!-- Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <style>
+        :root {
+            --bg-solid: #03050c;
+            --sidebar-bg: #0b0e14;
+            --text-primary: #f8f9fa;
+            --text-secondary: #94a3b8;
+            --glass-bg: rgba(15, 23, 42, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #00f2fe;
+            --accent-violet: #4facfe;
+            --message-user: rgba(79, 172, 254, 0.12);
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg-solid);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            width: 260px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+            padding: 1.2rem;
+            z-index: 100;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .logo {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background-image: linear-gradient(to right, var(--accent-cyan), var(--accent-violet));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .new-chat-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            transition: 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--accent-cyan);
+        }
+
+        .history-section {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 1.5rem;
+        }
+
+        .section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+
+        .history-item {
+            padding: 0.7rem 1rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: 0.2s;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .history-item:hover {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+        }
+
+        .history-item.active {
+            background: rgba(79, 172, 254, 0.1);
+            border: 1px solid rgba(79, 172, 254, 0.2);
+            color: var(--accent-violet);
+        }
+
+        .developer-profile {
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .dev-avatar {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--accent-violet), #3b82f6);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .dev-info {
+            font-size: 0.85rem;
+        }
+
+        .dev-name {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .dev-role {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        /* Main Chat Area Styling */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-solid);
+            background-image:
+                radial-gradient(circle at 80% 20%, rgba(79, 172, 254, 0.05), transparent 40%),
+                radial-gradient(circle at 20% 80%, rgba(0, 242, 254, 0.05), transparent 40%);
+            position: relative;
+        }
+
+        header {
+            display: flex;
+            justify-content: flex-end;
+            padding: 1rem 2rem;
+            gap: 1rem;
+        }
+
+        .btn-icon {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            padding: 0.5rem 0.9rem;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-icon:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--accent-cyan);
+        }
+
+        #chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 2rem 5%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            scroll-behavior: smooth;
+        }
+
+        #chat-container::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        #chat-container::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            animation: fadeIn 0.8s ease;
+        }
+
+        .empty-state h1 {
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            font-weight: 800;
+            background-image: linear-gradient(to bottom, #fff 40%, var(--text-secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        /* Quick Actions Grid */
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .action-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--glass-border);
+            padding: 1.2rem;
+            border-radius: 16px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: 0.3s;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .action-card:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--accent-cyan);
+            transform: translateY(-4px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .action-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Messages */
+        .msg {
+            display: flex;
+            gap: 1.2rem;
+            padding: 1.5rem;
+            border-radius: 20px;
+            animation: slideUp 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            max-width: 850px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .msg.user {
+            background: var(--message-user);
+            border: 1px solid rgba(79, 172, 254, 0.1);
+        }
+
+        .msg.bot {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid var(--glass-border);
+        }
+
+        .avatar-circle {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            flex-shrink: 0;
+            font-size: 0.8rem;
+        }
+
+        .user .avatar-circle {
+            background: linear-gradient(135deg, var(--accent-violet), #3b82f6);
+        }
+
+        .bot .avatar-circle {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+        }
+
+        .content {
+            flex: 1;
+            overflow-x: auto;
+            font-size: 0.95rem;
+            line-height: 1.7;
+        }
+
+        /* Input Area */
+        .input-area {
+            padding: 2rem 5%;
+            max-width: 900px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .input-box-wrapper {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 0.8rem 1.2rem;
+            display: flex;
+            align-items: flex-end;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+            transition: 0.3s;
+        }
+
+        .input-box-wrapper:focus-within {
+            border-color: var(--accent-violet);
+            box-shadow: 0 0 20px rgba(79, 172, 254, 0.15);
+        }
+
+        textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-family: var(--font-sans);
+            font-size: 1rem;
+            resize: none;
+            outline: none;
+            max-height: 180px;
+            padding: 0.5rem 0;
+            line-height: 1.5;
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 0.8rem;
+            margin-left: 1rem;
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, var(--accent-violet), var(--accent-cyan));
+            width: 38px;
+            height: 38px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            transform: scale(1.05);
+            filter: brightness(1.1);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+        }
+
+        .disclaimer {
+            text-align: center;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            margin-top: 0.8rem;
+        }
+
+        /* Glass Utility */
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* Markdown Overrides */
+        .content pre {
+            background: #0b0e14;
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin: 1.2rem 0;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+        }
+
+        .content code {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.6rem;
+            right: 0.6rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            color: var(--text-secondary);
+            padding: 0.3rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">Mini Copilot</div>
+            <button class="new-chat-btn" id="new-chat-btn" title="New Chat">+</button>
+        </div>
+
+        <div class="history-section">
+            <div class="section-title">Chat History</div>
+            <div class="history-item active">
+                <span>💬</span>
+                <span>Current Session</span>
+            </div>
+            <div id="history-list">
+                <!-- History items will be injected here -->
+            </div>
+        </div>
+
+        <div class="developer-profile">
+            <div class="dev-avatar">U</div>
+            <div class="dev-info">
+                <div class="dev-name">Developer</div>
+                <div class="dev-role">Software Engineer</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <header>
+            <button id="lang-btn" class="btn-icon">🌐 <span id="lang-text">தமிழ்</span></button>
+            <button id="settings-btn" class="btn-icon">⚙️ Settings</button>
+        </header>
+
+        <div id="chat-container">
+            <div class="empty-state" id="empty-state">
+                <h1>How can I help you today?</h1>
+                <div class="quick-actions">
+                    <div class="action-card" data-prompt="Write a high-performance Python script for data analysis.">
+                        <span class="action-icon">🚀</span>
+                        <strong>Write Code</strong>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary)">Generate optimized
+                            snippets</span>
+                    </div>
+                    <div class="action-card" data-prompt="Identify and fix the bugs in this code snippet: ">
+                        <span class="action-icon">🐞</span>
+                        <strong>Debug</strong>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary)">Find and resolve errors</span>
+                    </div>
+                    <div class="action-card" data-prompt="Explain the core logic and time complexity of: ">
+                        <span class="action-icon">📝</span>
+                        <strong>Explain Logic</strong>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary)">Understand deep algorithms</span>
+                    </div>
+                    <div class="action-card" data-prompt="Refactor this code to follow clean code principles: ">
+                        <span class="action-icon">✨</span>
+                        <strong>Refactor</strong>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary)">Improve code quality</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="input-box-wrapper">
+                <textarea id="user-input" placeholder="Message Mini Copilot..." rows="1" autofocus></textarea>
+                <div class="action-btns">
+                    <button id="stop-btn"
+                        style="display:none; background:#ef4444; border:none; width:38px; height:38px; border-radius:10px; color:#fff; cursor:pointer;">🛑</button>
+                    <button id="send-btn" class="send-btn" disabled>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="3">
+                            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <p class="disclaimer">AI-generated code may be inaccurate. Mini Copilot uses Gemini 1.5 Flash Latest.</p>
+        </div>
+    </main>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal"
+        style="position:fixed; inset:0; background:rgba(0,0,0,0.85); display:none; align-items:center; justify-content:center; z-index:1000; backdrop-filter: blur(10px);">
+        <div class="glass" style="padding: 2.5rem; width: 420px; border-radius: 20px;">
+            <h2 style="margin-bottom: 1.5rem;">API Configuration</h2>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Gemini API Key</p>
+            <input type="password" id="api-key-input" placeholder="Enter your key..."
+                style="width:100%; padding: 0.8rem; background:rgba(255,255,255,0.05); border:1px solid var(--glass-border); border-radius:8px; color:#fff; margin-bottom: 2rem; outline: none;">
+            <div style="display:flex; gap:1rem; justify-content:flex-end;">
+                <button id="close-modal" class="btn-icon">Cancel</button>
+                <button id="save-key" class="btn-icon" style="background: var(--accent-violet); border: none;">Save
+                    Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let apiKey = localStorage.getItem('gemini_api_key') || '';
+        let chatHistory = JSON.parse(localStorage.getItem('mc_history') || '[]');
+        let controller = null;
+
+        const ui = {
+            input: document.getElementById('user-input'),
+            send: document.getElementById('send-btn'),
+            stop: document.getElementById('stop-btn'),
+            chat: document.getElementById('chat-container'),
+            empty: document.getElementById('empty-state'),
+            modal: document.getElementById('settings-modal'),
+            apiKeyInput: document.getElementById('api-key-input'),
+            historyList: document.getElementById('history-list')
+        };
+
+        // --- Core Logic ---
+        async function handleSend(customText = null) {
+            const text = customText || ui.input.value.trim();
+            if (!text) return;
+
+            if (!apiKey) {
+                ui.modal.style.display = 'flex';
+                return;
+            }
+
+            if (ui.empty) ui.empty.remove();
+
+            addMessage('user', text);
+            if (!customText) { ui.input.value = ''; ui.input.style.height = 'auto'; }
+            ui.send.disabled = true; ui.send.style.display = 'none'; ui.stop.style.display = 'block';
+
+            controller = new AbortController();
+
+            try {
+                // CRITICAL FIX: Using v1beta and gemini-1.5-flash-latest
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: "You are a professional coding assistant. Provide clean, well-documented code. " + text }] }]
+                    }),
+                    signal: controller.signal
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error?.message || 'API Error');
+
+                const reply = data.candidates[0].content.parts[0].text;
+                await streamResponse(reply);
+
+                // Update history
+                if (!customText) {
+                    chatHistory.unshift({ title: text.substring(0, 30) + '...', date: new Date().toISOString() });
+                    localStorage.setItem('mc_history', JSON.stringify(chatHistory.slice(0, 10)));
+                    renderHistory();
+                }
+
+            } catch (err) {
+                if (err.name !== 'AbortError') addMessage('bot', "⚠️ **Error:** " + err.message);
+            } finally {
+                ui.send.style.display = 'flex'; ui.stop.style.display = 'none'; ui.send.disabled = ui.input.value.trim() === '';
+                controller = null;
+            }
+        }
+
+        // --- UI Rendering ---
+        function addMessage(sender, text) {
+            const div = document.createElement('div');
+            div.className = `msg ${sender}`;
+            div.innerHTML = `
+                <div class="avatar-circle">${sender === 'user' ? 'U' : 'AI'}</div>
+                <div class="content">${marked.parse(text)}</div>
+            `;
+            ui.chat.appendChild(div);
+            div.querySelectorAll('pre code').forEach(hljs.highlightElement);
+            injectCopyButtons(div);
+            ui.chat.scrollTop = ui.chat.scrollHeight;
+        }
+
+        async function streamResponse(text) {
+            const div = document.createElement('div');
+            div.className = 'msg bot';
+            div.innerHTML = `<div class="avatar-circle">AI</div><div class="content"></div>`;
+            ui.chat.appendChild(div);
+            const content = div.querySelector('.content');
+
+            let current = "";
+            const chunks = text.split(/(\s+)/);
+            for (let chunk of chunks) {
+                if (!controller) break;
+                current += chunk;
+                content.innerHTML = marked.parse(current + "█");
+                content.querySelectorAll('pre code').forEach(hljs.highlightElement);
+                ui.chat.scrollTop = ui.chat.scrollHeight;
+                await new Promise(r => setTimeout(r, 15));
+            }
+            content.innerHTML = marked.parse(text);
+            content.querySelectorAll('pre code').forEach(hljs.highlightElement);
+            injectCopyButtons(div);
+        }
+
+        function renderHistory() {
+            ui.historyList.innerHTML = chatHistory.map(item => `
+                <div class="history-item">
+                    <span>🕒</span>
+                    <span>${item.title}</span>
+                </div>
+            `).join('');
+        }
+
+        function injectCopyButtons(container) {
+            container.querySelectorAll('pre').forEach(pre => {
+                const btn = document.createElement('button');
+                btn.className = 'copy-btn'; btn.innerText = 'Copy';
+                btn.onclick = () => {
+                    navigator.clipboard.writeText(pre.querySelector('code').innerText);
+                    btn.innerText = 'Copied!'; setTimeout(() => btn.innerText = 'Copy', 2000);
+                };
+                pre.appendChild(btn);
+            });
+        }
+
+        // --- Event Listeners ---
+        ui.input.addEventListener('input', () => {
+            ui.input.style.height = 'auto'; ui.input.style.height = ui.input.scrollHeight + 'px';
+            ui.send.disabled = !ui.input.value.trim();
+        });
+
+        ui.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } });
+        ui.send.addEventListener('click', () => handleSend());
+        ui.stop.addEventListener('click', () => controller?.abort());
+        document.getElementById('settings-btn').addEventListener('click', () => { ui.apiKeyInput.value = apiKey; ui.modal.style.display = 'flex'; });
+        document.getElementById('close-modal').addEventListener('click', () => ui.modal.style.display = 'none');
+        document.getElementById('save-key').addEventListener('click', () => { apiKey = ui.apiKeyInput.value.trim(); localStorage.setItem('gemini_api_key', apiKey); ui.modal.style.display = 'none'; });
+        document.getElementById('new-chat-btn').addEventListener('click', () => location.reload());
+
+        document.querySelectorAll('.action-card').forEach(card => {
+            card.addEventListener('click', () => handleSend(card.dataset.prompt));
+        });
+
+        // Initialize
+        renderHistory();
+    </script>
+</body>
+
 </html>
