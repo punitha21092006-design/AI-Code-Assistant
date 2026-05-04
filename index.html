@@ -9,11 +9,14 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
 
     <!-- Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 
     <link rel="stylesheet" href="styles.css">
@@ -43,7 +46,7 @@
             <div class="dev-avatar">U</div>
             <div class="dev-info">
                 <div class="dev-name">Developer</div>
-                <div class="dev-role">Software Engineer</div>
+                <div class="dev-role">Data Scientist</div>
             </div>
         </div>
     </aside>
@@ -51,7 +54,18 @@
     <!-- Main Content -->
     <main class="main-content">
         <header>
-            <button id="lang-btn" class="btn-icon">🌐 <span id="lang-text">தமிழ்</span></button>
+            <div class="lang-selector-wrapper">
+                <button class="dropdown-trigger" id="lang-trigger">🌐 <span
+                        id="current-lang-text">Language</span></button>
+                <div class="dropdown-menu" id="lang-menu">
+                    <div class="dropdown-item" data-lang="English">English</div>
+                    <div class="dropdown-item" data-lang="Tamil">Tamil</div>
+                    <div class="dropdown-item" data-lang="Hindi">Hindi</div>
+                    <div class="dropdown-item" data-lang="French">French</div>
+                    <div class="dropdown-item" data-lang="German">German</div>
+                    <div class="dropdown-item" data-lang="Spanish">Spanish</div>
+                </div>
+            </div>
             <button id="settings-btn" class="btn-icon">⚙️ Settings</button>
         </header>
 
@@ -62,7 +76,8 @@
                     <div class="action-card" data-prompt="Write a high-performance Python script for data analysis.">
                         <span class="action-icon">🚀</span>
                         <strong>Write Code</strong>
-                        <span style="font-size: 0.75rem; color: var(--text-secondary)">Generate optimized snippets</span>
+                        <span style="font-size: 0.75rem; color: var(--text-secondary)">Generate optimized
+                            snippets</span>
                     </div>
                     <div class="action-card" data-prompt="Identify and fix the bugs in this code snippet: ">
                         <span class="action-icon">🐞</span>
@@ -87,27 +102,38 @@
             <div class="input-box-wrapper">
                 <textarea id="user-input" placeholder="Message Mini Copilot..." rows="1" autofocus></textarea>
                 <div class="action-btns">
-                    <button id="stop-btn" style="display:none; background:#ef4444; border:none; width:38px; height:38px; border-radius:10px; color:#fff; cursor:pointer;">🛑</button>
+                    <button id="stop-btn"
+                        style="display:none; background:#ef4444; border:none; width:38px; height:38px; border-radius:10px; color:#fff; cursor:pointer;">🛑</button>
                     <button id="send-btn" class="send-btn" disabled>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="3">
                             <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
                         </svg>
                     </button>
                 </div>
             </div>
-            <p class="disclaimer">AI-generated code may be inaccurate. Mini Copilot uses Gemini 1.5 Flash Latest.</p>
+            <p class="disclaimer">AI-generated code may be inaccurate. Mini Copilot uses <span class="model-name">Llama
+                    3.3 70B (Groq)</span></p>
         </div>
     </main>
 
     <!-- Settings Modal -->
-    <div id="settings-modal" style="position:fixed; inset:0; background:rgba(0,0,0,0.85); display:none; align-items:center; justify-content:center; z-index:1000; backdrop-filter: blur(10px);">
-        <div class="glass" style="padding: 2.5rem; width: 420px; border-radius: 20px;">
-            <h2 style="margin-bottom: 1.5rem;">API Configuration</h2>
-            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Gemini API Key</p>
-            <input type="password" id="api-key-input" placeholder="Enter your key..." style="width:100%; padding: 0.8rem; background:rgba(255,255,255,0.05); border:1px solid var(--glass-border); border-radius:8px; color:#fff; margin-bottom: 2rem; outline: none;">
-            <div style="display:flex; gap:1rem; justify-content:flex-end;">
-                <button id="close-modal" class="btn-icon">Cancel</button>
-                <button id="save-key" class="btn-icon" style="background: var(--accent-violet); border: none;">Save Changes</button>
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal-content glass">
+            <div class="modal-header">
+                <h2>API Configuration</h2>
+                <button id="close-modal-x" class="close-btn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="input-label">Groq API Key</p>
+                <div class="input-group">
+                    <input type="password" id="api-key-input" placeholder="Enter your Groq API key...">
+                    <small>Your key is stored locally in your browser.</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="close-modal" class="btn-secondary">Cancel</button>
+                <button id="save-key" class="btn-primary">Save Changes</button>
             </div>
         </div>
     </div>

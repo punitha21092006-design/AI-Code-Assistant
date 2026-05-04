@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     let apiKey = localStorage.getItem('gemini_api_key') || '';
     let chatHistory = JSON.parse(localStorage.getItem('mc_history') || '[]');
+    let selectedLang = localStorage.getItem('selectedLang') || 'English';
     let controller = null;
 
     const ui = {
@@ -12,7 +13,9 @@ document.addEventListener('DOMContentLoaded', () => {
         modal: document.getElementById('settings-modal'),
         apiKeyInput: document.getElementById('api-key-input'),
         historyList: document.getElementById('history-list'),
-        langBtn: document.getElementById('lang-btn')
+        langTrigger: document.getElementById('lang-trigger'),
+        langText: document.getElementById('current-lang-text'),
+        langMenu: document.getElementById('lang-menu')
     };
 
     const SYSTEM_INSTRUCTION = "You are Mini Copilot, an elite AI pair programmer. Provide concise, professional, and production-ready code solutions. Use Markdown for all code blocks. If the user asks in Tamil, respond in Tamil where appropriate, but keep code in English.";
@@ -20,28 +23,31 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- Core Logic ---
 
     async function handleSend(customText = null) {
-        const text = customText || ui.input.value.trim();
-        if (!text) return;
-
         if (!apiKey) {
+            addMessage('bot', "⚠️ **API Key Missing:** Please set your Groq API Key in **Settings** (⚙️) before sending a message.");
             ui.modal.style.display = 'flex';
+            ui.apiKeyInput.focus();
             return;
         }
 
+        const text = customText || ui.input.value.trim();
+        if (!text) return;
+
         // Remove empty state on first message
-        if (ui.empty && ui.empty.parentNode) {
-            ui.empty.remove();
+        const emptyState = document.getElementById('empty-state');
+        if (emptyState) {
+            emptyState.remove();
         }
 
         // Add user message to UI
         addMessage('user', text);
-        
+
         // Reset input
         if (!customText) {
             ui.input.value = '';
             ui.input.style.height = 'auto';
         }
-        
+
         // Toggle buttons
         ui.send.disabled = true;
         ui.send.style.display = 'none';
@@ -53,20 +59,28 @@ document.addEventListener('DOMContentLoaded', () => {
         const thinkingId = showThinkingState();
 
         try {
-            // Prepare the prompt with system instructions
-            const fullPrompt = `${SYSTEM_INSTRUCTION}\n\nUser: ${text}`;
-            
-            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`, {
+            // Groq API Endpoint (OpenAI-compatible)
+            const response = await fetch(`https://api.groq.com/openai/v1/chat/completions`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
                 body: JSON.stringify({
-                    contents: [{ parts: [{ text: fullPrompt }] }]
+                    model: "llama-3.3-70b-versatile",
+                    messages: [
+                        { 
+                            role: "system", 
+                            content: `${SYSTEM_INSTRUCTION} You must respond in ${selectedLang} language.` 
+                        },
+                        { role: "user", content: text }
+                    ]
                 }),
                 signal: controller.signal
             });
 
             const data = await response.json();
-            
+
             // Remove thinking state before streaming starts
             removeThinkingState(thinkingId);
 
@@ -74,16 +88,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 throw new Error(data.error?.message || 'API Error');
             }
 
-            const reply = data.candidates[0].content.parts[0].text;
-            
+            const reply = data.choices[0].message.content;
+
             // Stream the response for a premium feel
             await streamResponse(reply);
 
-            // Update History (only for manual inputs)
+            // Update History
             if (!customText) {
-                const historyItem = { 
-                    title: text.substring(0, 40) + (text.length > 40 ? '...' : ''), 
-                    date: new Date().toISOString() 
+                const historyItem = {
+                    title: text.substring(0, 40) + (text.length > 40 ? '...' : ''),
+                    date: new Date().toISOString()
                 };
                 chatHistory.unshift(historyItem);
                 localStorage.setItem('mc_history', JSON.stringify(chatHistory.slice(0, 15)));
@@ -111,12 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="content">${marked.parse(text)}</div>
         `;
         ui.chat.appendChild(div);
-        
-        // Apply syntax highlighting
-        div.querySelectorAll('pre code').forEach(block => {
-            hljs.highlightElement(block);
-        });
-        
+        div.querySelectorAll('pre code').forEach(block => hljs.highlightElement(block));
         injectCopyButtons(div);
         ui.chat.scrollTop = ui.chat.scrollHeight;
     }
@@ -155,27 +164,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         let current = "";
         const words = text.split(/(\s+)/);
-        
+
         for (let word of words) {
-            if (!controller) break; // Handle stop button
+            if (!controller) break;
             current += word;
             content.innerHTML = marked.parse(current + "█");
-            
-            // Re-highlight blocks periodically or at the end
-            content.querySelectorAll('pre code').forEach(block => {
-                hljs.highlightElement(block);
-            });
-            
+            content.querySelectorAll('pre code').forEach(block => hljs.highlightElement(block));
             ui.chat.scrollTop = ui.chat.scrollHeight;
-            // Delay for typewriter effect
             await new Promise(r => setTimeout(r, 10));
         }
-        
-        // Final render without the cursor
+
         content.innerHTML = marked.parse(text);
-        content.querySelectorAll('pre code').forEach(block => {
-            hljs.highlightElement(block);
-        });
+        content.querySelectorAll('pre code').forEach(block => hljs.highlightElement(block));
         injectCopyButtons(div);
     }
 
@@ -192,13 +192,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function injectCopyButtons(container) {
         container.querySelectorAll('pre').forEach(pre => {
             if (pre.querySelector('.copy-btn')) return;
-            
             const btn = document.createElement('button');
             btn.className = 'copy-btn';
             btn.innerText = 'Copy';
             btn.onclick = () => {
-                const code = pre.querySelector('code').innerText;
-                navigator.clipboard.writeText(code);
+                navigator.clipboard.writeText(pre.querySelector('code').innerText);
                 btn.innerText = 'Copied!';
                 setTimeout(() => btn.innerText = 'Copy', 2000);
             };
@@ -206,9 +204,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // --- Event Listeners ---
+    function attachQuickActionListeners() {
+        document.querySelectorAll('.action-card').forEach(card => {
+            card.onclick = () => handleSend(card.dataset.prompt);
+        });
+    }
 
-    ui.input.addEventListener('input', function() {
+    // --- Event Listeners ---
+    ui.input.addEventListener('input', function () {
         this.style.height = 'auto';
         this.style.height = this.scrollHeight + 'px';
         ui.send.disabled = !this.value.trim();
@@ -222,52 +225,58 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     ui.send.addEventListener('click', () => handleSend());
-    ui.stop.addEventListener('click', () => {
-        if (controller) {
-            controller.abort();
-        }
-    });
+    ui.stop.addEventListener('click', () => controller?.abort());
 
-    // Settings Modal
     document.getElementById('settings-btn').addEventListener('click', () => {
         ui.apiKeyInput.value = apiKey;
         ui.modal.style.display = 'flex';
     });
 
-    document.getElementById('close-modal').addEventListener('click', () => {
-        ui.modal.style.display = 'none';
-    });
+    document.getElementById('close-modal').addEventListener('click', () => ui.modal.style.display = 'none');
+    document.getElementById('close-modal-x').addEventListener('click', () => ui.modal.style.display = 'none');
 
     document.getElementById('save-key').addEventListener('click', () => {
-        apiKey = ui.apiKeyInput.value.trim();
-        localStorage.setItem('gemini_api_key', apiKey);
-        ui.modal.style.display = 'none';
+        const newKey = ui.apiKeyInput.value.trim();
+        if (newKey) {
+            apiKey = newKey;
+            localStorage.setItem('gemini_api_key', newKey);
+            ui.modal.style.display = 'none';
+            addMessage('bot', "✅ **Settings Saved:** Your API key has been updated successfully.");
+        } else {
+            alert("Please enter a valid API key.");
+        }
     });
 
-    // New Chat
     document.getElementById('new-chat-btn').addEventListener('click', () => {
-        location.reload();
+        ui.chat.innerHTML = `<div class="empty-state" id="empty-state"><h1>How can I help you today?</h1><div class="quick-actions">
+            <div class="action-card" data-prompt="Write a Python script."><span class="action-icon">🚀</span><strong>Write Code</strong></div>
+            <div class="action-card" data-prompt="Debug this code: "><span class="action-icon">🐞</span><strong>Debug</strong></div>
+            <div class="action-card" data-prompt="Explain this: "><span class="action-icon">📝</span><strong>Explain Logic</strong></div>
+            <div class="action-card" data-prompt="Refactor this: "><span class="action-icon">✨</span><strong>Refactor</strong></div>
+        </div></div>`;
+        attachQuickActionListeners();
+        ui.input.value = ''; ui.send.disabled = true;
     });
 
-    // Quick Actions
-    document.querySelectorAll('.action-card').forEach(card => {
-        card.addEventListener('click', () => {
-            handleSend(card.dataset.prompt);
+    ui.langTrigger?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isVisible = ui.langMenu.style.display === 'block';
+        ui.langMenu.style.display = isVisible ? 'none' : 'block';
+    });
+
+    document.querySelectorAll('.dropdown-item').forEach(item => {
+        item.addEventListener('click', () => {
+            selectedLang = item.dataset.lang;
+            if (ui.langText) ui.langText.innerText = selectedLang;
+            ui.langMenu.style.display = 'none';
+            localStorage.setItem('selectedLang', selectedLang);
         });
     });
 
-    // Language Toggle (Visual feedback only for now)
-    if (ui.langBtn) {
-        ui.langBtn.addEventListener('click', () => {
-            const langText = document.getElementById('lang-text');
-            if (langText.innerText === 'தமிழ்') {
-                langText.innerText = 'English';
-            } else {
-                langText.innerText = 'தமிழ்';
-            }
-        });
-    }
+    window.addEventListener('click', () => {
+        if (ui.langMenu) ui.langMenu.style.display = 'none';
+    });
 
-    // Initialize History
+    attachQuickActionListeners();
     renderHistory();
 });
